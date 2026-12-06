@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Solar System Life Timeline (1995–2086) • Eye POV + Panchangam</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; margin: 0; overflow: hidden; background-color: #030712; color: #f8fafc; user-select: none; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    input[type="range"] { -webkit-appearance: none; appearance: none; background: rgba(255,255,255,0.15); height: 6px; border-radius: 999px; outline: none; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #f59e0b; cursor: pointer; border: 2px solid #fff; box-shadow: 0 0 10px rgba(245,158,11,0.8); }
+    input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
+    .glass-panel { background: rgba(10,15,30,0.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.12); }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <div id="canvas-container" class="absolute inset-0 w-full h-full"></div>
+  <div id="labels-container" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+  <!-- ============ TOP-LEFT HUD ============ -->
+  <div class="absolute top-3 left-3 right-3 sm:right-auto sm:top-5 sm:left-5 z-20 max-w-full sm:max-w-sm glass-panel rounded-2xl p-3 sm:p-4 shadow-2xl space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <span id="hud-badge" class="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/15 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
+        <span>☀️</span> Life Orrery • 1995–2086
+      </span>
+      <div class="flex items-center gap-1.5">
+        <button id="stars-atlas-btn" onclick="toggleStarsDrawer()" class="text-[11px] font-semibold text-cyan-200 hover:text-white bg-cyan-500/20 border border-cyan-400/35 px-2.5 py-1 rounded-lg transition">✨ Stars</button>
+        <button id="mobile-info-btn" onclick="toggleMobileDrawer()" class="md:hidden text-[11px] font-semibold text-amber-200 hover:text-white bg-amber-500/20 border border-amber-400/30 px-2.5 py-1 rounded-lg transition">Angles</button>
+        <button id="toggle-hud-btn" onclick="togglePanels()" class="text-[11px] font-semibold text-slate-300 hover:text-white bg-white/10 px-2.5 py-1 rounded-lg transition">Hide UI</button>
+      </div>
+    </div>
+
+    <div id="top-left-body" class="space-y-2">
+      <div>
+        <h1 class="text-xs sm:text-base font-extrabold text-white leading-snug">Solar System Revolution & Rotation</h1>
+        <p class="text-[10px] sm:text-xs text-slate-300">Observer Eye: <strong>Tiruvottiyur / Tamil Nadu</strong> (13.16°N, 80.30°E)</p>
+      </div>
+
+      <div class="rounded-xl bg-white/5 border border-white/10 p-2 sm:p-2.5 space-y-0.5 sm:space-y-1">
+        <div class="flex items-center justify-between text-[10px] sm:text-[11px]">
+          <span class="text-slate-400 font-medium">Notebook Dasha Notation:</span>
+          <span id="dasha-age-badge" class="text-amber-300 font-bold">Age 0.0 yrs</span>
+        </div>
+        <div id="dasha-title" class="text-xs sm:text-sm font-bold text-indigo-300">Rahu Dasha (1995 – 2007)</div>
+        <div id="dasha-vimshottari-note" class="text-[10px] text-emerald-300/90 leading-snug">Standard Vimshottari (365.25d): Rahu Dasha • Calendar math only</div>
+        <div id="dasha-sub" class="text-[10px] sm:text-[11px] text-slate-400 leading-tight">Sathayam Star • Kumbha Rasi • Thulam Lagnam</div>
+        <div id="nakshatra-active-readout" class="text-[10px] sm:text-[11px] text-amber-200/95 font-medium pt-0.5 border-t border-white/10">✦ Nakshatra Ring: Sathayam (சதயம் • Rahu) • Kumbha Rasi</div>
+        <div id="panchangam-readout" class="text-[10px] sm:text-[11px] text-pink-200 font-semibold pt-0.5 border-t border-white/10">📿 Panchangam: --</div>
+      </div>
+
+      <div id="mobile-angles-drawer" class="hidden md:hidden rounded-xl bg-black/50 border border-white/10 p-2.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">Planet Orbit° / Spin°</span>
+          <button onclick="resetCamera()" class="text-[10px] font-semibold text-amber-300 bg-white/10 px-2 py-0.5 rounded-md">Reset View</button>
+        </div>
+        <div id="mobile-telemetry-list" class="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]"></div>
+      </div>
+
+      <div id="stars-atlas-drawer" class="hidden rounded-xl bg-slate-950/90 border border-cyan-400/30 p-2.5 space-y-2.5 shadow-xl">
+        <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
+          <span class="text-[11px] font-bold text-cyan-200">✨ Stars, Formation & 27 Nakshatras</span>
+          <button onclick="toggleStarsDrawer()" class="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-white/5">✕</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1 bg-white/5 p-1 rounded-lg text-[10px] font-bold">
+          <button id="tab-star-nurseries" onclick="switchStarsTab('nurseries')" class="py-1 px-2 rounded-md bg-cyan-500/30 text-cyan-100 border border-cyan-400/40 transition">🌌 Star Formation (4)</button>
+          <button id="tab-star-nakshatras" onclick="switchStarsTab('nakshatras')" class="py-1 px-2 rounded-md text-slate-400 hover:text-white transition">✦ 27 Nakshatras</button>
+        </div>
+        <div id="panel-star-nurseries" class="space-y-1.5 max-h-44 overflow-y-auto pr-0.5"><div id="nursery-cards-list" class="space-y-1.5"></div></div>
+        <div id="panel-star-nakshatras" class="hidden space-y-1.5">
+          <div class="flex items-center justify-between gap-1.5">
+            <select id="lord-filter-select" onchange="filterNakshatraCards(this.value)" class="w-full bg-slate-900 border border-white/15 rounded-lg px-2 py-1 text-[10px] font-semibold text-amber-200 focus:outline-none">
+              <option value="ALL">All 27 Nakshatras (9 Lord Groups)</option>
+              <option value="Rahu">Rahu Group</option><option value="Guru">Guru Group</option><option value="Sani">Sani Group</option>
+              <option value="Budhan">Budhan Group</option><option value="Ketu">Ketu Group</option><option value="Sukran">Sukran Group</option>
+              <option value="Surya">Surya Group</option><option value="Chandran">Chandran Group</option><option value="Sevvai">Sevvai Group</option>
+            </select>
+          </div>
+          <div id="nakshatra-cards-list" class="grid grid-cols-1 gap-1 max-h-36 overflow-y-auto pr-0.5"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-4 gap-1.5 pt-0.5">
+        <button onclick="jumpToDate('1995-06-18', 15.5)" class="text-[10px] font-semibold py-2 px-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/30 text-amber-200 transition">🎂 Birth<br><span class="text-[9px] opacity-80">18 Jun 1995</span></button>
+        <button onclick="jumpToDate('2026-12-06', 15.53)" class="text-[10px] font-semibold py-2 px-1 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/35 text-indigo-200 transition">📍 Dec 6<br><span class="text-[9px] opacity-80">06 Dec 2026</span></button>
+        <button onclick="jumpToLiveNow()" class="text-[10px] font-semibold py-2 px-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/30 text-emerald-200 transition">🔴 Live<br><span class="text-[9px] opacity-80">Real Time</span></button>
+        <button onclick="jumpToDate('2086-09-22', 15.5)" class="text-[10px] font-semibold py-2 px-1 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/30 text-purple-200 transition">🏁 End<br><span class="text-[9px] opacity-80">22 Sep 2086</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TOP-RIGHT HUD ============ -->
+  <div id="top-right-panel" class="absolute top-3 right-3 sm:top-5 sm:right-5 z-20 hidden md:flex flex-col gap-2.5 w-72 glass-panel rounded-2xl p-4 shadow-2xl">
+    <div class="flex items-center justify-between">
+      <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Camera & Telemetry</span>
+      <button onclick="resetCamera()" class="text-[11px] font-semibold text-amber-300 hover:text-amber-200 bg-white/10 px-2.5 py-1 rounded-lg transition">Reset View</button>
+    </div>
+    <div class="space-y-1">
+      <label for="focus-select" class="text-[11px] text-slate-400 font-medium">Focus Camera On Body:</label>
+      <select id="focus-select" onchange="setFocusTarget(this.value)" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-amber-400">
+        <option value="human_eye">👁️ Observer Eye POV (TN Sky)</option>
+        <option value="sun" selected>☀️ Solar System Overview (Sun)</option>
+        <option value="mercury">☿ Mercury (Budhan)</option>
+        <option value="venus">♀ Venus (Sukran)</option>
+        <option value="earth">🌍 Earth (Tamil Nadu Zenith)</option>
+        <option value="mars">♂ Mars (Sevvai)</option>
+        <option value="jupiter">♃ Jupiter (Guru)</option>
+        <option value="saturn">♄ Saturn (Sani)</option>
+        <option value="uranus">♅ Uranus</option>
+        <option value="neptune">♆ Neptune</option>
+      </select>
+    </div>
+
+    <div class="rounded-xl bg-amber-500/10 border border-amber-400/30 p-2.5 space-y-1.5">
+      <div class="flex items-center justify-between text-[11px]">
+        <span class="font-bold text-amber-200">👁️ Observer Eye (TN):</span>
+        <span id="observer-status-badge" class="font-bold text-white">13.16°N 80.30°E</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1">
+        <button onclick="setFocusTarget('human_eye')" class="text-[10px] font-bold py-1 px-1.5 rounded-lg bg-amber-500/30 hover:bg-amber-500/45 text-amber-100 border border-amber-400/40 transition">👁️ Eye POV</button>
+        <button onclick="gazeAtBody('sun')" class="text-[10px] font-bold py-1 px-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-yellow-200 transition">☀️ Look Sun</button>
+        <button onclick="gazeAtBody('moon')" class="text-[10px] font-bold py-1 px-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sky-200 transition">🌙 Look Moon</button>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between rounded-xl bg-white/5 border border-white/10 px-3 py-2">
+      <div class="text-[11px]">
+        <span class="font-bold text-amber-200 block">27 Nakshatra & Star Groups</span>
+        <span id="nakshatra-count-label" class="text-[10px] text-slate-400">13°20' each • 9 Lord groups</span>
+      </div>
+      <button id="nakshatra-toggle-btn" onclick="toggleNakshatras()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/25 text-amber-200 border border-amber-400/40 hover:bg-amber-500/40 transition">Shown</button>
+    </div>
+
+    <div class="rounded-xl bg-white/5 border border-white/10 p-2.5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <div class="text-[11px]">
+          <span class="font-bold text-cyan-200 block">Star Formation & Stellar Changes</span>
+          <span id="stellar-stage-label" class="text-[10px] text-cyan-300/90">G2V Main Sequence • Core H→He Fusion</span>
+        </div>
+        <button id="star-evo-toggle-btn" onclick="toggleStarFormation()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-cyan-500/25 text-cyan-200 border border-cyan-400/40 hover:bg-cyan-500/40 transition">Shown</button>
+      </div>
+      <div id="star-changes-readout" class="text-[10px] text-slate-300 leading-snug bg-black/35 rounded-lg p-1.5 border border-white/5">Luminosity Δ: +0.00% • Protostellar nurseries active in outer field</div>
+    </div>
+
+    <div class="rounded-xl bg-black/40 border border-white/10 p-2.5 space-y-1.5 max-h-56 overflow-y-auto">
+      <div class="flex justify-between text-[10px] uppercase tracking-wider text-slate-400 font-bold border-b border-white/10 pb-1">
+        <span>Body</span><span>Orbit Rev° / Spin°</span>
+      </div>
+      <div id="telemetry-list" class="space-y-1 text-[11px]"></div>
+    </div>
+
+    <p class="text-[10px] text-slate-400 leading-relaxed">🖱️ <strong>Drag</strong> to orbit • <strong>Scroll / Pinch</strong> to zoom • <strong>Right-drag / 2-finger</strong> to pan</p>
+  </div>
+
+  <!-- ============ PANCHANGAM PANEL (Eye POV only) ============ -->
+  <div id="eye-panchangam-panel" class="hidden absolute left-3 bottom-32 sm:left-5 sm:bottom-36 z-20 glass-panel rounded-xl p-3 max-w-xs shadow-xl">
+    <div class="flex items-center justify-between mb-1.5">
+      <div class="text-[10px] font-bold text-amber-300 uppercase tracking-wider">📿 Panchangam • Tamil</div>
+      <div class="text-[9px] text-slate-400">Nirayana</div>
+    </div>
+    <div class="flex items-center gap-2 mb-1.5">
+      <div id="panchangam-paksha-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/30 text-amber-200 border border-amber-400/40">Sukla</div>
+      <div id="panchangam-tithi-num" class="text-[11px] font-bold text-slate-300">Tithi 1 / 15</div>
+    </div>
+    <div id="panchangam-tithi-name" class="text-sm font-extrabold text-white mb-1">Pratipada</div>
+    <div id="panchangam-elongation" class="text-[10px] text-slate-400 mb-1.5">Elongation: 0.0° • 0% illuminated</div>
+    <div class="flex gap-0.5 mb-1" id="tithi-dial-row"></div>
+    <div class="flex justify-between text-[8px] text-slate-500">
+      <span>☀️ Sukla (Waxing 1→15)</span><span>🌑 Krishna (Waning 1→15)</span>
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM BAR ============ -->
+  <div id="bottom-panel" class="absolute bottom-2.5 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-5 z-20 glass-panel rounded-2xl p-3 sm:p-4 shadow-2xl max-w-5xl mx-auto">
+    <div class="flex flex-col gap-2.5 sm:gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-xl px-2.5 py-1.5">
+          <span class="text-[11px] sm:text-xs text-amber-400 font-bold">📅</span>
+          <input type="date" id="date-picker" min="1995-06-18" max="2086-09-22" value="1995-06-18" onchange="onCalendarChange(this.value)" class="bg-transparent text-[11px] sm:text-sm font-bold text-white focus:outline-none" />
+        </div>
+        <div class="order-3 sm:order-2 w-full sm:w-auto text-center">
+          <div id="live-date-display" class="text-xs sm:text-base font-extrabold text-white tracking-tight">June 18, 1995 • 03:30 PM IST</div>
+          <div id="earth-stats-display" class="text-[10px] sm:text-[11px] text-amber-300/90 font-medium truncate">Earth Revolutions: 0.000 • Axial Rotations: 0 • TN Local Zenith: 52.5°</div>
+          <div id="eye-sky-telemetry" class="hidden text-[10px] sm:text-[11px] text-sky-300 font-semibold truncate">👁️ TN Eye POV: Sun Alt --° | Moon Alt --° | Sky: --</div>
+        </div>
+        <div class="order-2 sm:order-3 flex items-center gap-1.5">
+          <button id="play-btn" onclick="togglePlay()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-lg transition flex items-center gap-1">
+            <span id="play-icon">⏸</span> <span id="play-text">Pause</span>
+          </button>
+          <select id="speed-select" onchange="changeSpeed(this.value)" class="max-w-[112px] sm:max-w-none bg-slate-900/90 border border-white/15 rounded-xl px-2 py-1.5 text-[11px] sm:text-xs font-semibold text-white focus:outline-none">
+            <option value="live" selected>🔴 Live (1x)</option>
+            <option value="0.00001157407">1 Sec / sec</option>
+            <option value="0.0006944444">1 Min / sec</option>
+            <option value="0.0416666667">1 Hr / sec</option>
+            <option value="1">1 Day / sec</option>
+            <option value="15">15 Days / sec</option>
+            <option value="60">2 Mos / sec</option>
+            <option value="365.25">1 Yr / sec</option>
+            <option value="1826.25">5 Yrs / sec</option>
+          </select>
+          <select onchange="setFocusTarget(this.value)" class="md:hidden bg-slate-900/90 border border-white/15 rounded-xl px-2 py-1.5 text-[11px] font-semibold text-white">
+            <option value="human_eye">👁️ Eye POV</option>
+            <option value="sun" selected>☀️ Sun</option><option value="mercury">☿ Merc</option><option value="venus">♀ Venus</option>
+            <option value="earth">🌍 Earth</option><option value="mars">♂ Mars</option><option value="jupiter">♃ Jup</option>
+            <option value="saturn">♄ Sat</option><option value="uranus">♅ Uran</option><option value="neptune">♆ Nep</option>
+          </select>
+        </div>
+      </div>
+      <div class="space-y-1">
+        <input type="range" id="timeline-slider" min="0" max="33333" step="0.1" value="0" oninput="onSliderInput(this.value)" class="w-full cursor-pointer" />
+        <div class="flex justify-between text-[10px] sm:text-[11px] text-slate-400 font-semibold">
+          <span>🎂 Birth: 18 Jun 1995 (3:30 PM)</span>
+          <span class="hidden sm:inline text-indigo-300">Sani Dasha Active (2023–2042)</span>
+          <span>🏁 Ledger End: 22 Sep 2086 (91y 3m 4d)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =============================================================
+    // CONSTANTS
+    // =============================================================
+    const BIRTH_UTC_MS = Date.UTC(1995, 5, 18, 10, 0, 0);
+    const END_UTC_MS = Date.UTC(2086, 8, 22, 10, 0, 0);
+    const MS_PER_DAY = 86400000;
+    const TOTAL_LIFE_DAYS = (END_UTC_MS - BIRTH_UTC_MS) / MS_PER_DAY;
+    const J2000_UTC_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
+    const OBSERVER_LAT_DEG = 13.16;
+    const OBSERVER_LON_DEG = 80.30;
+    const EARTH_REAL_RADIUS_M = 6371000;
+    const OBSERVER_EYE_HEIGHT_M = 1.60;
+    const OBSERVER_EYE_HEIGHT_UNIT = (OBSERVER_EYE_HEIGHT_M / EARTH_REAL_RADIUS_M) * 1.05;
+
+    const DASHA_CHAPTERS = [
+      { startAge: 0, endAge: 12.26, name: "1. Rahu Dasha (Balance)", span: "1995 – 2007", color: "#94a3b8" },
+      { startAge: 12.26, endAge: 28.26, name: "2. Guru (Jupiter) Dasha", span: "2007 – 2023", color: "#fbbf24" },
+      { startAge: 28.26, endAge: 47.26, name: "3. Sani (Saturn) Dasha", span: "2023 – 2042", color: "#818cf8" },
+      { startAge: 47.26, endAge: 64.26, name: "4. Budhan (Mercury) Dasha", span: "2042 – 2059", color: "#34d399" },
+      { startAge: 64.26, endAge: 71.26, name: "5. Ketu Dasha", span: "2059 – 2066", color: "#fb7185" },
+      { startAge: 71.26, endAge: 91.27, name: "6. Sukran (Venus) Dasha", span: "2066 – 2086", color: "#c084fc" }
+    ];
+    const VIMSHOTTARI_STANDARD = [
+      { startAge: 0, endAge: 12.26, name: "Rahu (Standard)" },
+      { startAge: 12.26, endAge: 28.26, name: "Guru (16y)" },
+      { startAge: 28.26, endAge: 47.26, name: "Sani (19y)" },
+      { startAge: 47.26, endAge: 64.26, name: "Budhan (17y)" },
+      { startAge: 64.26, endAge: 71.26, name: "Ketu (7y)" },
+      { startAge: 71.26, endAge: 91.26, name: "Sukran (20y)" },
+      { startAge: 91.26, endAge: 97.26, name: "Surya (6y)" },
+      { startAge: 97.26, endAge: 107.26, name: "Chandran (10y)" },
+      { startAge: 107.26, endAge: 114.26, name: "Sevvai (7y)" },
+      { startAge: 114.26, endAge: 120.0, name: "Guru (5.74y)" }
+    ];
+
+    const NAKSHATRAS_27 = [
+      { idx:0,name:"Ashwini",tamil:"அஸ்வினி",lord:"Ketu",rasi:"Mesham" },
+      { idx:1,name:"Bharani",tamil:"பரணி",lord:"Sukran",rasi:"Mesham" },
+      { idx:2,name:"Krittika",tamil:"கார்த்திகை",lord:"Surya",rasi:"Mesham / Rishabam" },
+      { idx:3,name:"Rohini",tamil:"ரோகிணி",lord:"Chandran",rasi:"Rishabam" },
+      { idx:4,name:"Mrigashira",tamil:"மிருகசீரிடம்",lord:"Sevvai",rasi:"Rishabam / Mithunam" },
+      { idx:5,name:"Ardra",tamil:"திருவாதிரை",lord:"Rahu",rasi:"Mithunam" },
+      { idx:6,name:"Punarvasu",tamil:"புனர்பூசம்",lord:"Guru",rasi:"Mithunam / Kadagam" },
+      { idx:7,name:"Pushya",tamil:"பூசம்",lord:"Sani",rasi:"Kadagam" },
+      { idx:8,name:"Ashlesha",tamil:"ஆயில்யம்",lord:"Budhan",rasi:"Kadagam" },
+      { idx:9,name:"Magha",tamil:"மகம்",lord:"Ketu",rasi:"Simmam" },
+      { idx:10,name:"Purva Phalguni",tamil:"பூரம்",lord:"Sukran",rasi:"Simmam" },
+      { idx:11,name:"Uttara Phalguni",tamil:"உத்திரம்",lord:"Surya",rasi:"Simmam / Kanni" },
+      { idx:12,name:"Hasta",tamil:"ஹஸ்தம்",lord:"Chandran",rasi:"Kanni" },
+      { idx:13,name:"Chitra",tamil:"சித்திரை",lord:"Sevvai",rasi:"Kanni / Thulam" },
+      { idx:14,name:"Swati",tamil:"ஸ்வாதி",lord:"Rahu",rasi:"Thulam" },
+      { idx:15,name:"Vishakha",tamil:"விசாகம்",lord:"Guru",rasi:"Thulam / Viruchigam" },
+      { idx:16,name:"Anuradha",tamil:"அனுஷம்",lord:"Sani",rasi:"Viruchigam" },
+      { idx:17,name:"Jyeshtha",tamil:"கேட்டை",lord:"Budhan",rasi:"Viruchigam" },
+      { idx:18,name:"Mula",tamil:"மூலம்",lord:"Ketu",rasi:"Dhanusu" },
+      { idx:19,name:"Purva Ashadha",tamil:"பூராடம்",lord:"Sukran",rasi:"Dhanusu" },
+      { idx:20,name:"Uttara Ashadha",tamil:"உத்திராடம்",lord:"Surya",rasi:"Dhanusu / Makaram" },
+      { idx:21,name:"Shravana",tamil:"திருவோணம்",lord:"Chandran",rasi:"Makaram" },
+      { idx:22,name:"Dhanishta",tamil:"அவிட்டம்",lord:"Sevvai",rasi:"Makaram / Kumbham" },
+      { idx:23,name:"Shatabhisha / Sathayam",tamil:"சதயம்",lord:"Rahu",rasi:"Kumbham",isNotebookStar:true },
+      { idx:24,name:"Purva Bhadrapada",tamil:"பூரட்டாதி",lord:"Guru",rasi:"Kumbham / Meenam" },
+      { idx:25,name:"Uttara Bhadrapada",tamil:"உத்திரட்டாதி",lord:"Sani",rasi:"Meenam" },
+      { idx:26,name:"Revati",tamil:"ரேவதி",lord:"Budhan",rasi:"Meenam" }
+    ];
+
+    const LORD_COLORS = { Ketu:0xfb7185, Sukran:0xc084fc, Surya:0xfbbf24, Chandran:0x38bdf8, Sevvai:0xef4444, Rahu:0x94a3b8, Guru:0xf59e0b, Sani:0x818cf8, Budhan:0x34d399 };
+
+    const PLANETS_DATA = [
+      { id:"mercury",name:"Mercury",tamil:"Budhan",L0:252.25,periodDays:87.969,rotHours:1407.6,tiltDeg:0.03,radius:0.55,distance:9,au:0.387,inclination:7.0,ecc:0.205,color:0xb5b5b5,accent:0x737373 },
+      { id:"venus",name:"Venus",tamil:"Sukran",L0:181.98,periodDays:224.701,rotHours:-5832.5,tiltDeg:177.36,radius:0.9,distance:13.5,au:0.723,inclination:3.39,ecc:0.007,color:0xf3d299,accent:0xd99b52 },
+      { id:"earth",name:"Earth",tamil:"Bhoomi (TN)",L0:100.46,periodDays:365.256,rotHours:23.9345,tiltDeg:23.44,radius:1.05,distance:19,au:1.000,inclination:0.0,ecc:0.017,color:0x2563eb,accent:0x16a34a,isEarth:true },
+      { id:"mars",name:"Mars",tamil:"Sevvai",L0:355.45,periodDays:686.980,rotHours:24.6229,tiltDeg:25.19,radius:0.72,distance:25,au:1.524,inclination:1.85,ecc:0.093,color:0xdc2626,accent:0x991b1b },
+      { id:"jupiter",name:"Jupiter",tamil:"Guru",L0:34.40,periodDays:4332.589,rotHours:9.925,tiltDeg:3.13,radius:2.35,distance:35,au:5.203,inclination:1.3,ecc:0.049,color:0xd97706,accent:0xfef3c7 },
+      { id:"saturn",name:"Saturn",tamil:"Sani",L0:49.94,periodDays:10759.22,rotHours:10.7,tiltDeg:26.73,radius:1.95,distance:47,au:9.537,inclination:2.49,ecc:0.056,color:0xead69c,accent:0xb49a5a,hasRings:true },
+      { id:"uranus",name:"Uranus",tamil:"Uranus",L0:313.23,periodDays:30688.5,rotHours:-17.24,tiltDeg:97.77,radius:1.35,distance:59,au:19.191,inclination:0.77,ecc:0.046,color:0x38bdf8,accent:0x0284c7,hasRings:true,thinRings:true },
+      { id:"neptune",name:"Neptune",tamil:"Neptune",L0:304.88,periodDays:60182.0,rotHours:16.11,tiltDeg:28.32,radius:1.3,distance:70,au:30.069,inclination:1.77,ecc:0.010,color:0x3b82f6,accent:0x1d4ed8 }
+    ];
+
+    const STAR_FORMATION_REGIONS = [
+      { id:"nursery-0",name:"Molecular Cloud & Protostar Nursery",stage:"Stage 1: Collapse & Accretion",temp:"~10–3,000 K",desc:"Cold hydrogen gas & dust collapse under gravity into glowing protostars.",color:0x38bdf8,pos:new THREE.Vector3(-96,14,-74) },
+      { id:"nursery-1",name:"OB Star-Forming Cluster",stage:"Stage 2: Young Massive Blue Stars",temp:"~25,000 K",desc:"Hot blue-white newborn stars ionize surrounding nebulae.",color:0x93c5fd,pos:new THREE.Vector3(102,-12,-68) },
+      { id:"nursery-2",name:"T-Tauri Variable Group",stage:"Stage 3: Pre-Main Sequence",temp:"~4,500 K",desc:"Young solar-mass stars flicker with magnetic flares.",color:0xfb923c,pos:new THREE.Vector3(88,16,86) },
+      { id:"nursery-3",name:"Main Sequence & Red Giant Evolution",stage:"Stage 4: Core H→He Fusion",temp:"~5,778 K (G2V)",desc:"Stars fuse hydrogen for billions of years before giants.",color:0xfde047,pos:new THREE.Vector3(-94,-14,82) }
+    ];
+
+    const TITHI_NAMES_SANSKRIT = [
+      "Pratipada","Dwitiya","Tritiya","Chaturthi","Panchami",
+      "Shashti","Saptami","Ashtami","Navami","Dashami",
+      "Ekadashi","Dwadashi","Trayodashi","Chaturdashi","Purnima / Amavasya"
+    ];
+    const TITHI_NAMES_TAMIL = [
+      "பிரதமை","துவிதியை","திரிதியை","சதுர்த்தி","பஞ்சமி",
+      "சஷ்டி","சப்தமி","அஷ்டமி","நவமி","தசமி",
+      "ஏகாதசி","துவாதசி","திரயோதசி","சதுர்த்தசி","பூர்ணிமா / அமாவாசை"
+    ];
+
+    // =============================================================
+    // STATE — starts on Sun (solar-system overview), live, UI hidden
+    // =============================================================
+    let currentDaysSinceBirth = 0;
+    let isPlaying = true;
+    let isLiveRealTime = true;
+    let simDaysPerSecond = 60;
+    let uiVisible = true;
+    let lastFrameTime = performance.now();
+    let focusTargetId = "sun";      // ★ full solar-system overview by default
+    let currentPanchangam = { paksha:"Sukla", tithi:1, elongation:0 };
+
+    let scene, camera, renderer, sunMesh, earthGroup, moonMesh, observerPin;
+    let observerEyeAnchor;
+    let eyeSkyGroup, eyeSkyDomeMat, eyeGroundMesh, eyeSunDisc, eyeMoonDisc;
+
+    const eyePlanetDots = {};
+    const planetObjects = {};
+    const labelElements = {};
+    const nakshatraLabelElements = [];
+    const starFormationLabelElements = [];
+    let showNakshatras = true;
+    let showStarFormation = true;
+    let sunCorona = null;
+    let starFormationGroup = null;
+    let nakshatraGroup = null;
+    let customFocusPoint = null;
+    const stellarNurseryNodes = [];
+    const trueAuPosMap = {};
+    let trueMoonGeoAu = new THREE.Vector3();
+
+    const camState = {
+      radius: 68, theta: 0.65, phi: 0.85,   // ★ orbit-overview radius by default
+      targetPos: new THREE.Vector3(), panOffset: new THREE.Vector3(),
+      isDragging: false, isPanning: false, prevX: 0, prevY: 0, pinchDist: 0
+    };
+
+    // =============================================================
+    // PANCHANGAM ENGINE
+    // =============================================================
+    function computePanchangam(moonLonDeg, sunLonDeg) {
+      let elong = ((moonLonDeg - sunLonDeg) % 360 + 360) % 360;
+      let tithiIdx = Math.floor(elong / 12) + 1;
+      let paksha, tithiNum;
+      if (tithiIdx <= 15) { paksha = "Sukla"; tithiNum = tithiIdx; }
+      else { paksha = "Krishna"; tithiNum = tithiIdx - 15; }
+      let nameSanskrit, nameTamil;
+      if (tithiNum === 15) {
+        if (paksha === "Sukla") { nameSanskrit = "Purnima"; nameTamil = "பூர்ணிமா"; }
+        else { nameSanskrit = "Amavasya"; nameTamil = "அமாவாசை"; }
+      } else {
+        nameSanskrit = TITHI_NAMES_SANSKRIT[tithiNum - 1];
+        nameTamil = TITHI_NAMES_TAMIL[tithiNum - 1];
+      }
+      const illumFrac = (1 - Math.cos(elong * Math.PI / 180)) / 2;
+      return { paksha, tithi: tithiNum, tithiIdx, elongation: elong, nameSanskrit, nameTamil, illumFrac };
+    }
+
+    function updatePanchangamUI(pc) {
+      const readout = document.getElementById("panchangam-readout");
+      if (readout) readout.textContent = `📿 Panchangam: ${pc.paksha} ${pc.nameSanskrit} (${pc.nameTamil}) • ${(pc.illumFrac * 100).toFixed(0)}% illuminated`;
+      const badge = document.getElementById("panchangam-paksha-badge");
+      if (badge) {
+        badge.textContent = pc.paksha;
+        badge.className = pc.paksha === "Sukla"
+          ? "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/30 text-amber-200 border border-amber-400/40"
+          : "px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/40";
+      }
+      const numEl = document.getElementById("panchangam-tithi-num");
+      if (numEl) numEl.textContent = `Tithi ${pc.tithi} / 15`;
+      const nameEl = document.getElementById("panchangam-tithi-name");
+      if (nameEl) nameEl.textContent = `${pc.nameSanskrit} (${pc.nameTamil})`;
+      const elongEl = document.getElementById("panchangam-elongation");
+      if (elongEl) elongEl.textContent = `Elongation: ${pc.elongation.toFixed(1)}° • ${(pc.illumFrac * 100).toFixed(0)}% illuminated`;
+      highlightTithiTile(pc.paksha, pc.tithi);
+      if (eyeMoonDisc && eyeMoonDisc.material && eyeMoonDisc.material.uniforms && eyeMoonDisc.material.uniforms.uElongation) {
+        eyeMoonDisc.material.uniforms.uElongation.value = pc.elongation;
+      }
+    }
+
+    function buildTithiDial() {
+      const row = document.getElementById("tithi-dial-row");
+      if (!row) return;
+      row.innerHTML = "";
+      for (let i = 1; i <= 15; i++) {
+        const t = document.createElement("div");
+        t.id = `tithi-tile-sukla-${i}`;
+        t.className = "flex-1 h-3 rounded-sm transition-all duration-200";
+        t.style.background = `hsl(45, 100%, ${30 + i * 4}%)`;
+        t.title = `Sukla ${i}`;
+        row.appendChild(t);
+      }
+      for (let i = 1; i <= 15; i++) {
+        const t = document.createElement("div");
+        t.id = `tithi-tile-krishna-${i}`;
+        t.className = "flex-1 h-3 rounded-sm ml-0.5 transition-all duration-200";
+        t.style.background = `hsl(220, 60%, ${25 - i}%)`;
+        t.title = `Krishna ${i}`;
+        row.appendChild(t);
+      }
+      highlightTithiTile("Sukla", 1);
+    }
+
+    function highlightTithiTile(paksha, num) {
+      document.querySelectorAll("[id^='tithi-tile-']").forEach(t => { t.style.opacity = "0.35"; t.style.outline = "none"; });
+      const el = document.getElementById(`tithi-tile-${paksha.toLowerCase()}-${num}`);
+      if (el) { el.style.opacity = "1"; el.style.outline = "2px solid #fbbf24"; el.style.outlineOffset = "1px"; }
+    }
+
+    // =============================================================
+    // TEXTURES
+    // =============================================================
+    function createPlanetTexture(planet) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512; canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      const baseCol = new THREE.Color(planet.color);
+      const accentCol = new THREE.Color(planet.accent);
+      ctx.fillStyle = `#${baseCol.getHexString()}`; ctx.fillRect(0,0,512,256);
+      if (planet.isEarth) {
+        ctx.fillStyle = `#${accentCol.getHexString()}`;
+        [[90,90,65,45],[130,145,45,65],[250,75,85,50],[270,130,50,60],[340,85,95,55],[390,165,45,35]].forEach(([x,y,w,h]) => {
+          ctx.beginPath(); ctx.ellipse(x,y,w,h,0.2,0,Math.PI*2); ctx.fill();
+        });
+        ctx.fillStyle = "#f8fafc"; ctx.fillRect(0,0,512,18); ctx.fillRect(0,238,512,18);
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        for (let i = 0; i < 14; i++) ctx.fillRect((i*73)%512, 30 + (i*15)%190, 110, 7);
+      } else if (planet.id === "jupiter" || planet.id === "saturn") {
+        for (let y = 0; y < 256; y += 12) {
+          ctx.fillStyle = (y/12)%2 === 0 ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.14)";
+          ctx.fillRect(0,y,512,8);
+        }
+        if (planet.id === "jupiter") { ctx.fillStyle = "#b91c1c"; ctx.beginPath(); ctx.ellipse(320,165,26,15,0,0,Math.PI*2); ctx.fill(); }
+      } else {
+        for (let i = 0; i < 40; i++) {
+          ctx.fillStyle = i%2===0 ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.12)";
+          ctx.beginPath(); ctx.arc((i*97)%512,(i*53)%256,8+(i%18),0,Math.PI*2); ctx.fill();
+        }
+      }
+      ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.fillRect(0,0,3,256);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createSunGlowTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256; canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      const grad = ctx.createRadialGradient(128,128,10,128,128,128);
+      grad.addColorStop(0, "rgba(255,250,220,1)");
+      grad.addColorStop(0.25, "rgba(253,186,116,0.85)");
+      grad.addColorStop(0.55, "rgba(245,158,11,0.25)");
+      grad.addColorStop(1, "rgba(245,158,11,0)");
+      ctx.fillStyle = grad; ctx.fillRect(0,0,256,256);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    // =============================================================
+    // SCENE
+    // =============================================================
+    function initScene() {
+      const container = document.getElementById("canvas-container");
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x030712, 0.0022);
+      camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 1e-9, 5000);
+      renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: "high-performance" });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0x334155, 0.95));
+      scene.add(new THREE.PointLight(0xfff7ed, 2.6, 300, 0.5));
+
+      const starGeo = new THREE.BufferGeometry();
+      const starCount = 2600;
+      const starPos = new Float32Array(starCount*3);
+      for (let i = 0; i < starCount*3; i += 3) {
+        const r = 180 + Math.random()*260;
+        const u = Math.random()*Math.PI*2, v = Math.acos(2*Math.random()-1);
+        starPos[i] = r*Math.sin(v)*Math.cos(u);
+        starPos[i+1] = r*Math.cos(v);
+        starPos[i+2] = r*Math.sin(v)*Math.sin(u);
+      }
+      starGeo.setAttribute("position", new THREE.BufferAttribute(starPos,3));
+      scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color:0xe2e8f0, size:0.75, transparent:true, opacity:0.85 })));
+
+      sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.4,36,36), new THREE.MeshBasicMaterial({ color:0xfbbf24 }));
+      scene.add(sunMesh);
+      sunCorona = new THREE.Sprite(new THREE.SpriteMaterial({ map:createSunGlowTexture(), color:0xf59e0b, transparent:true, blending:THREE.AdditiveBlending }));
+      sunCorona.scale.set(17,17,1); sunMesh.add(sunCorona);
+
+      const labelsContainer = document.getElementById("labels-container");
+      buildNakshatraRing(labelsContainer);
+      buildStarFormationGroups(labelsContainer);
+      populateStarsAtlasUI();
+      buildTithiDial();
+
+      const telemetryList = document.getElementById("telemetry-list");
+      const mobileTelemetryList = document.getElementById("mobile-telemetry-list");
+
+      PLANETS_DATA.forEach((p) => {
+        const pts = [];
+        const incRad = THREE.MathUtils.degToRad(p.inclination);
+        for (let i = 0; i <= 180; i++) {
+          const theta = (i/180)*Math.PI*2;
+          const r = p.distance*(1-p.ecc*p.ecc)/(1+p.ecc*Math.cos(theta));
+          const x = r*Math.cos(theta), z = r*Math.sin(theta);
+          pts.push(new THREE.Vector3(x, z*Math.sin(incRad), z*Math.cos(incRad)));
+        }
+        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:p.isEarth?0x38bdf8:0x475569, transparent:true, opacity:p.isEarth?0.55:0.3 })));
+
+        const posGroup = new THREE.Group(); scene.add(posGroup);
+        const tiltGroup = new THREE.Group();
+        tiltGroup.rotation.z = THREE.MathUtils.degToRad(p.tiltDeg);
+        posGroup.add(tiltGroup);
+
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(p.radius,32,32), new THREE.MeshStandardMaterial({ map:createPlanetTexture(p), roughness:0.72, metalness:0.08 }));
+        tiltGroup.add(mesh);
+
+        const poleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,p.radius*3.1,8), new THREE.MeshBasicMaterial({ color:p.isEarth?0x38bdf8:0x94a3b8, transparent:true, opacity:0.75 }));
+        tiltGroup.add(poleMesh);
+
+        if (p.hasRings) {
+          const innerR = p.radius*1.35, outerR = p.thinRings ? p.radius*1.85 : p.radius*2.35;
+          const ring = new THREE.Mesh(new THREE.RingGeometry(innerR,outerR,64), new THREE.MeshBasicMaterial({ color:p.thinRings?0x7dd3fc:0xd6c28b, side:THREE.DoubleSide, transparent:true, opacity:p.thinRings?0.4:0.72 }));
+          ring.rotation.x = Math.PI/2; tiltGroup.add(ring);
+        }
+
+        if (p.isEarth) {
+          earthGroup = posGroup;
+          const latRad = THREE.MathUtils.degToRad(OBSERVER_LAT_DEG);
+          const lonRad = THREE.MathUtils.degToRad(OBSERVER_LON_DEG);
+          const rPin = p.radius;
+          const px = rPin*Math.cos(latRad)*Math.cos(lonRad);
+          const py = rPin*Math.sin(latRad);
+          const pz = -rPin*Math.cos(latRad)*Math.sin(lonRad);
+
+          observerPin = new THREE.Mesh(new THREE.SphereGeometry(0.14,16,16), new THREE.MeshBasicMaterial({ color:0xfbbf24 }));
+          observerPin.position.set(px,py,pz); mesh.add(observerPin);
+
+          const beamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.045,2.2,8), new THREE.MeshBasicMaterial({ color:0xf59e0b, transparent:true, opacity:0.45 }));
+          const normal = new THREE.Vector3(px,py,pz).normalize();
+          beamMesh.position.copy(normal.clone().multiplyScalar(rPin+1.1));
+          beamMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), normal);
+          mesh.add(beamMesh);
+
+          buildObserverEyeAnchor(mesh, normal, rPin);
+
+          moonMesh = new THREE.Mesh(new THREE.SphereGeometry(0.28,16,16), new THREE.MeshStandardMaterial({ color:0xe2e8f0, roughness:0.9 }));
+          posGroup.add(moonMesh);
+        }
+
+        const label = document.createElement("div");
+        label.className = `absolute px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide transform -translate-x-1/2 -translate-y-1/2 whitespace-nowrap ${p.isEarth ? "bg-amber-500/90 text-slate-950 shadow-lg border border-white" : "bg-slate-950/75 text-slate-200 border border-white/15"}`;
+        label.textContent = p.isEarth ? "🌍 Earth • TN Observer" : `${p.name} (${p.tamil})`;
+        labelsContainer.appendChild(label);
+        labelElements[p.id] = label;
+
+        const row = document.createElement("div");
+        row.className = "flex justify-between items-center py-0.5 border-b border-white/5 last:border-0";
+        row.innerHTML = `<span class="font-semibold ${p.isEarth ? "text-amber-300" : "text-slate-200"}">${p.name}</span><span id="tel-${p.id}" class="font-mono text-[10px] text-slate-400">0° / 0°</span>`;
+        telemetryList.appendChild(row);
+
+        if (mobileTelemetryList) {
+          const mRow = document.createElement("div");
+          mRow.className = "flex justify-between items-center py-0.5 border-b border-white/5";
+          mRow.innerHTML = `<span class="font-semibold ${p.isEarth ? "text-amber-300" : "text-slate-200"}">${p.name}</span><span id="mtel-${p.id}" class="font-mono text-[9px] text-slate-400">0°/0°</span>`;
+          mobileTelemetryList.appendChild(mRow);
+        }
+
+        planetObjects[p.id] = { data:p, posGroup, tiltGroup, mesh };
+      });
+
+      setupCameraControls(renderer.domElement);
+      window.addEventListener("resize", onWindowResize);
+      document.getElementById("timeline-slider").max = TOTAL_LIFE_DAYS.toFixed(1);
+    }
+
+    function buildObserverEyeAnchor(earthMesh, surfaceNormal, earthRadius) {
+      observerEyeAnchor = new THREE.Group();
+      observerEyeAnchor.position.copy(surfaceNormal.clone().multiplyScalar(earthRadius + OBSERVER_EYE_HEIGHT_UNIT));
+      observerEyeAnchor.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), surfaceNormal);
+      earthMesh.add(observerEyeAnchor);
+      buildRealisticEyeSkyDome();
+    }
+
+    function buildRealisticEyeSkyDome() {
+      eyeSkyGroup = new THREE.Group();
+      eyeSkyGroup.visible = false;
+      scene.add(eyeSkyGroup);
+
+      eyeSkyDomeMat = new THREE.MeshBasicMaterial({ color:0x050a18, side:THREE.BackSide, depthWrite:false });
+      eyeSkyGroup.add(new THREE.Mesh(new THREE.SphereGeometry(420,32,24), eyeSkyDomeMat));
+
+      eyeGroundMesh = new THREE.Mesh(new THREE.CircleGeometry(410,48), new THREE.MeshBasicMaterial({ color:0x0b1710, side:THREE.DoubleSide }));
+      eyeSkyGroup.add(eyeGroundMesh);
+
+      eyeSunDisc = new THREE.Mesh(new THREE.CircleGeometry(2.1,32), new THREE.MeshBasicMaterial({ color:0xfffbeb, side:THREE.DoubleSide }));
+      const sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map:createSunGlowTexture(), color:0xfde047, transparent:true, blending:THREE.AdditiveBlending }));
+      sunHalo.scale.set(24,24,1); eyeSunDisc.add(sunHalo);
+      eyeSkyGroup.add(eyeSunDisc);
+
+      const moonPhaseMat = new THREE.ShaderMaterial({
+        uniforms: { uElongation: { value: 0 } },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+        `,
+        fragmentShader: `
+          uniform float uElongation;
+          varying vec2 vUv;
+          const float PI = 3.141592653589793;
+          void main() {
+            vec2 p = vUv * 2.0 - 1.0;
+            float r2 = dot(p, p);
+            if (r2 > 1.0) discard;
+            float eRad = uElongation * PI / 180.0;
+            float cosE = cos(eRad);
+            float ySqrt = sqrt(max(0.0, 1.0 - p.y * p.y));
+            float lit;
+            if (uElongation < 180.0) lit = (p.x > cosE * ySqrt) ? 1.0 : 0.0;
+            else lit = (p.x < -cosE * ySqrt) ? 1.0 : 0.0;
+            float shade = 0.75 - 0.20 * r2;
+            vec3 litCol = vec3(0.94 * shade, 0.96 * shade, 0.98 * shade);
+            vec3 darkCol = vec3(0.06, 0.06, 0.10);
+            gl_FragColor = vec4(mix(darkCol, litCol, lit), 1.0);
+          }
+        `,
+        side: THREE.DoubleSide
+      });
+      eyeMoonDisc = new THREE.Mesh(new THREE.CircleGeometry(1.95, 48), moonPhaseMat);
+      eyeSkyGroup.add(eyeMoonDisc);
+
+      PLANETS_DATA.forEach((p) => {
+        if (p.isEarth) return;
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(p.id==="venus"||p.id==="jupiter"?0.72:0.48, 12, 12), new THREE.MeshBasicMaterial({ color:p.color }));
+        eyeSkyGroup.add(dot);
+        eyePlanetDots[p.id] = dot;
+      });
+    }
+
+    function gazeAtBody(targetBodyId) {
+      if (focusTargetId !== "human_eye") setFocusTarget("human_eye");
+      if (!observerEyeAnchor) return;
+      const upNormal = new THREE.Vector3();
+      const wq = new THREE.Quaternion(); observerEyeAnchor.getWorldQuaternion(wq);
+      upNormal.set(0,1,0).applyQuaternion(wq).normalize();
+      const eastVec = new THREE.Vector3(0,1,0).cross(upNormal);
+      if (eastVec.lengthSq() < 0.001) eastVec.set(1,0,0);
+      eastVec.normalize();
+      const northVec = upNormal.clone().cross(eastVec).normalize();
+      const earthAu = trueAuPosMap["earth"] || new THREE.Vector3();
+      let dir = new THREE.Vector3(0,1,0);
+      if (targetBodyId === "sun") dir = earthAu.clone().negate().normalize();
+      else if (targetBodyId === "moon") dir = trueMoonGeoAu.clone().normalize();
+      else if (trueAuPosMap[targetBodyId]) dir = trueAuPosMap[targetBodyId].clone().sub(earthAu).normalize();
+      const sinElev = THREE.MathUtils.clamp(dir.dot(upNormal), -0.95, 0.98);
+      const elev = Math.asin(sinElev);
+      const azim = Math.atan2(dir.dot(eastVec), dir.dot(northVec));
+      camState.phi = THREE.MathUtils.clamp((Math.PI/2) - elev, 0.12, Math.PI - 0.12);
+      camState.theta = azim;
+    }
+
+    // =============================================================
+    // NAKSHATRA RING / STAR NURSERIES
+    // =============================================================
+    function buildNakshatraRing(labelsContainer) {
+      nakshatraGroup = new THREE.Group();
+      scene.add(nakshatraGroup);
+      const ringRadius = 82;
+      const sectorSpanDeg = 360/27;
+      NAKSHATRAS_27.forEach((nak) => {
+        const startRad = THREE.MathUtils.degToRad(nak.idx*sectorSpanDeg);
+        const endRad = THREE.MathUtils.degToRad((nak.idx+1)*sectorSpanDeg);
+        const midRad = (startRad+endRad)/2;
+        const lordColor = LORD_COLORS[nak.lord] || 0xfbbf24;
+        const arcPts = [];
+        for (let s = 0; s <= 10; s++) {
+          const a = startRad + (s/10)*(endRad-startRad);
+          arcPts.push(new THREE.Vector3(ringRadius*Math.cos(a), 0, -ringRadius*Math.sin(a)));
+        }
+        nakshatraGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arcPts), new THREE.LineBasicMaterial({ color: nak.isNotebookStar ? 0xfbbf24 : lordColor, transparent:true, opacity: nak.isNotebookStar ? 0.95 : 0.45 })));
+        const starMesh = new THREE.Mesh(new THREE.SphereGeometry(nak.isNotebookStar?0.75:0.42,12,12), new THREE.MeshBasicMaterial({ color: nak.isNotebookStar ? 0xfbbf24 : lordColor }));
+        const worldPos = new THREE.Vector3(ringRadius*Math.cos(midRad), 0.4, -ringRadius*Math.sin(midRad));
+        starMesh.position.copy(worldPos);
+        nakshatraGroup.add(starMesh);
+
+        const el = document.createElement("div");
+        el.className = `absolute px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wide transform -translate-x-1/2 -translate-y-1/2 whitespace-nowrap pointer-events-none ${nak.isNotebookStar ? "bg-amber-500/90 text-slate-950 border border-white shadow" : "bg-slate-950/70 text-slate-300 border border-white/10"}`;
+        el.textContent = nak.isNotebookStar ? `★ ${nak.name} (${nak.tamil})` : `${nak.idx+1}. ${nak.name}`;
+        labelsContainer.appendChild(el);
+        nakshatraLabelElements.push({ el, worldPos: worldPos.clone().add(new THREE.Vector3(0,1.4,0)), isNotebookStar: !!nak.isNotebookStar });
+      });
+    }
+
+    function toggleNakshatras() {
+      showNakshatras = !showNakshatras;
+      if (nakshatraGroup) nakshatraGroup.visible = showNakshatras;
+      const btn = document.getElementById("nakshatra-toggle-btn");
+      if (btn) {
+        btn.textContent = showNakshatras ? "Shown" : "Hidden";
+        btn.className = showNakshatras
+          ? "text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/25 text-amber-200 border border-amber-400/40 hover:bg-amber-500/40 transition"
+          : "text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/10 text-slate-400 border border-white/15 hover:text-white transition";
+      }
+      nakshatraLabelElements.forEach(item => { if (!showNakshatras) item.el.style.opacity = "0"; });
+    }
+
+    function buildStarFormationGroups(labelsContainer) {
+      starFormationGroup = new THREE.Group();
+      scene.add(starFormationGroup);
+      STAR_FORMATION_REGIONS.forEach((reg, rIdx) => {
+        const cluster = new THREE.Group();
+        cluster.position.copy(reg.pos);
+        starFormationGroup.add(cluster);
+        const cloudSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map:createSunGlowTexture(), color:reg.color, transparent:true, opacity:0.42, blending:THREE.AdditiveBlending }));
+        cloudSprite.scale.set(22,22,1); cluster.add(cloudSprite);
+        const babyStars = [];
+        for (let i = 0; i < 9; i++) {
+          const isProtostar = i < 3;
+          const bMesh = new THREE.Mesh(new THREE.SphereGeometry(isProtostar?0.55:0.36,12,12), new THREE.MeshBasicMaterial({ color: isProtostar ? 0xfbbf24 : reg.color }));
+          const angle = (i/9)*Math.PI*2 + rIdx;
+          const rad = 2.2 + (i%3)*2.1;
+          bMesh.position.set(Math.cos(angle)*rad, Math.sin(angle*1.7)*2.2, Math.sin(angle)*rad);
+          cluster.add(bMesh);
+          babyStars.push({ mesh:bMesh, baseScale: isProtostar?1.15:0.85, phase:i*0.9+rIdx });
+        }
+        const el = document.createElement("div");
+        el.className = "absolute px-2 py-0.5 rounded-full text-[9px] font-bold tracking-wide transform -translate-x-1/2 -translate-y-1/2 whitespace-nowrap pointer-events-none bg-cyan-950/80 text-cyan-200 border border-cyan-400/35 shadow-md";
+        el.textContent = `✦ ${reg.name} • ${reg.stage}`;
+        labelsContainer.appendChild(el);
+        starFormationLabelElements.push({ el, worldPos: reg.pos.clone().add(new THREE.Vector3(0,4.5,0)) });
+        stellarNurseryNodes.push({ cluster, cloudSprite, babyStars, reg });
+      });
+    }
+
+    function toggleStarFormation() {
+      showStarFormation = !showStarFormation;
+      if (starFormationGroup) starFormationGroup.visible = showStarFormation;
+      const btn = document.getElementById("star-evo-toggle-btn");
+      if (btn) {
+        btn.textContent = showStarFormation ? "Shown" : "Hidden";
+        btn.className = showStarFormation
+          ? "text-[11px] font-bold px-2.5 py-1 rounded-lg bg-cyan-500/25 text-cyan-200 border border-cyan-400/40 hover:bg-cyan-500/40 transition"
+          : "text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/10 text-slate-400 border border-white/15 hover:text-white transition";
+      }
+      starFormationLabelElements.forEach(item => { if (!showStarFormation) item.el.style.opacity = "0"; });
+    }
+
+    // =============================================================
+    // CAMERA CONTROLS
+    // =============================================================
+    function setupCameraControls(domElem) {
+      domElem.addEventListener("mousedown", (e) => {
+        if (e.button === 2 || e.shiftKey) camState.isPanning = true;
+        else camState.isDragging = true;
+        camState.prevX = e.clientX; camState.prevY = e.clientY;
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!camState.isDragging && !camState.isPanning) return;
+        const dx = e.clientX - camState.prevX, dy = e.clientY - camState.prevY;
+        camState.prevX = e.clientX; camState.prevY = e.clientY;
+        if (camState.isDragging) {
+          camState.theta -= dx*0.0065;
+          camState.phi = THREE.MathUtils.clamp(camState.phi - dy*0.0065, 0.12, Math.PI-0.12);
+        } else if (camState.isPanning) {
+          const s = camState.radius*0.0015;
+          camState.panOffset.x -= dx*s*Math.cos(camState.theta);
+          camState.panOffset.z += dx*s*Math.sin(camState.theta);
+          camState.panOffset.y += dy*s;
+        }
+      });
+      window.addEventListener("mouseup", () => { camState.isDragging = false; camState.isPanning = false; });
+      domElem.addEventListener("contextmenu", e => e.preventDefault());
+      domElem.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const f = 1 + e.deltaY*0.001;
+        camState.radius = THREE.MathUtils.clamp(camState.radius*f, 1e-6, 190);
+      }, { passive: false });
+      domElem.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) { camState.isDragging = true; camState.prevX = e.touches[0].clientX; camState.prevY = e.touches[0].clientY; }
+        else if (e.touches.length === 2) { camState.isDragging = false; const dx = e.touches[0].clientX-e.touches[1].clientX, dy = e.touches[0].clientY-e.touches[1].clientY; camState.pinchDist = Math.hypot(dx,dy); }
+      }, { passive: false });
+      domElem.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        if (e.touches.length === 1 && camState.isDragging) {
+          const dx = e.touches[0].clientX-camState.prevX, dy = e.touches[0].clientY-camState.prevY;
+          camState.prevX = e.touches[0].clientX; camState.prevY = e.touches[0].clientY;
+          camState.theta -= dx*0.008;
+          camState.phi = THREE.MathUtils.clamp(camState.phi - dy*0.008, 0.12, Math.PI-0.12);
+        } else if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX-e.touches[1].clientX, dy = e.touches[0].clientY-e.touches[1].clientY;
+          const dist = Math.hypot(dx,dy);
+          if (camState.pinchDist > 0) {
+            const s = camState.pinchDist/dist;
+            camState.radius = THREE.MathUtils.clamp(camState.radius*s, 1e-6, 190);
+          }
+          camState.pinchDist = dist;
+        }
+      }, { passive: false });
+      domElem.addEventListener("touchend", () => { camState.isDragging = false; camState.pinchDist = 0; });
+    }
+
+    function setFocusTarget(targetId) {
+      focusTargetId = targetId;
+      customFocusPoint = null;
+      camState.panOffset.set(0,0,0);
+
+      // ★ Sync BOTH focus dropdowns (desktop + mobile) so they never disagree
+      document.querySelectorAll('select[onchange="setFocusTarget(this.value)"]').forEach(s => {
+        if (Array.from(s.options).some(o => o.value === targetId)) s.value = targetId;
+      });
+
+      const isEyeView = targetId === "human_eye";
+      if (eyeSkyGroup) eyeSkyGroup.visible = isEyeView;
+      if (sunMesh) sunMesh.visible = !isEyeView;
+      Object.values(planetObjects).forEach(obj => { if (!obj.data.isEarth) obj.posGroup.visible = !isEyeView; });
+      if (moonMesh) moonMesh.visible = !isEyeView;
+      scene.fog = isEyeView ? null : new THREE.FogExp2(0x030712, 0.0022);
+
+      const eyeTelem = document.getElementById("eye-sky-telemetry");
+      if (eyeTelem) eyeTelem.classList.toggle("hidden", !isEyeView);
+      const eyePan = document.getElementById("eye-panchangam-panel");
+      if (eyePan) eyePan.classList.toggle("hidden", !isEyeView || !uiVisible);
+
+      if (targetId === "sun") { camState.radius = 68; camState.phi = 0.85; }
+      else if (targetId === "human_eye") { camState.phi = 1.18; }
+      else if (targetId === "earth") { camState.radius = 12; camState.phi = 1.05; }
+      else { camState.radius = 16; }
+    }
+
+    function focusOnSpacePoint(vec3, zoomRadius = 26) {
+      if (eyeSkyGroup) eyeSkyGroup.visible = false;
+      if (sunMesh) sunMesh.visible = true;
+      Object.values(planetObjects).forEach(obj => { obj.posGroup.visible = true; });
+      if (moonMesh) moonMesh.visible = true;
+      scene.fog = new THREE.FogExp2(0x030712, 0.0022);
+      const eyeTelem = document.getElementById("eye-sky-telemetry");
+      if (eyeTelem) eyeTelem.classList.add("hidden");
+      const eyePan = document.getElementById("eye-panchangam-panel");
+      if (eyePan) eyePan.classList.add("hidden");
+
+      focusTargetId = "custom";
+      customFocusPoint = vec3.clone();
+      camState.panOffset.set(0,0,0);
+      camState.radius = zoomRadius;
+      camState.phi = 1.05;
+    }
+
+    function toggleStarsDrawer() {
+      const d = document.getElementById("stars-atlas-drawer");
+      if (d) d.classList.toggle("hidden");
+    }
+    function switchStarsTab(tab) {
+      const pN = document.getElementById("panel-star-nurseries");
+      const pK = document.getElementById("panel-star-nakshatras");
+      const tN = document.getElementById("tab-star-nurseries");
+      const tK = document.getElementById("tab-star-nakshatras");
+      if (!pN || !pK) return;
+      if (tab === "nurseries") {
+        pN.classList.remove("hidden"); pK.classList.add("hidden");
+        tN.className = "py-1 px-2 rounded-md bg-cyan-500/30 text-cyan-100 border border-cyan-400/40 transition";
+        tK.className = "py-1 px-2 rounded-md text-slate-400 hover:text-white transition";
+      } else {
+        pN.classList.add("hidden"); pK.classList.remove("hidden");
+        tK.className = "py-1 px-2 rounded-md bg-amber-500/30 text-amber-100 border border-amber-400/40 transition";
+        tN.className = "py-1 px-2 rounded-md text-slate-400 hover:text-white transition";
+      }
+    }
+
+    function populateStarsAtlasUI() {
+      const list = document.getElementById("nursery-cards-list");
+      if (list) {
+        list.innerHTML = "";
+        STAR_FORMATION_REGIONS.forEach(reg => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.onclick = () => { if (!showStarFormation) toggleStarFormation(); focusOnSpacePoint(reg.pos, 24); };
+          btn.className = "w-full text-left rounded-lg bg-white/5 hover:bg-cyan-500/15 border border-white/10 hover:border-cyan-400/40 p-2 transition space-y-0.5";
+          btn.innerHTML = `<div class="flex items-center justify-between gap-1"><span class="text-[10px] font-bold text-cyan-200">${reg.name}</span><span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/50 text-slate-300">${reg.temp}</span></div><div class="text-[9px] font-semibold text-amber-300">${reg.stage} • Click to Fly Here ↗</div><p class="text-[9px] text-slate-300 leading-snug">${reg.desc}</p>`;
+          list.appendChild(btn);
+        });
+      }
+      filterNakshatraCards("ALL");
+    }
+
+    function filterNakshatraCards(lordFilter) {
+      const list = document.getElementById("nakshatra-cards-list");
+      if (!list) return;
+      list.innerHTML = "";
+      const ringRadius = 82, sectorSpanDeg = 360/27;
+      NAKSHATRAS_27.filter(n => lordFilter === "ALL" || n.lord === lordFilter).forEach(nak => {
+        const midRad = THREE.MathUtils.degToRad(nak.idx*sectorSpanDeg + sectorSpanDeg/2);
+        const targetVec = new THREE.Vector3(ringRadius*Math.cos(midRad), 0.5, -ringRadius*Math.sin(midRad));
+        const item = document.createElement("button");
+        item.type = "button";
+        item.onclick = () => { if (!showNakshatras) toggleNakshatras(); focusOnSpacePoint(targetVec, 22); };
+        item.className = `w-full text-left rounded-lg px-2 py-1.5 border transition flex items-center justify-between gap-2 ${nak.isNotebookStar ? "bg-amber-500/20 border-amber-400/50 text-amber-100" : "bg-white/5 hover:bg-white/10 border-white/10 text-slate-200"}`;
+        item.innerHTML = `<div><div class="text-[10px] font-bold">${nak.idx+1}. ${nak.name} (${nak.tamil}) ${nak.isNotebookStar ? "★ Notebook" : ""}</div><div class="text-[9px] text-slate-400">Lord: <strong class="text-slate-200">${nak.lord}</strong> • Rasi: ${nak.rasi}</div></div><span class="text-[9px] font-bold text-amber-300 shrink-0">Fly ↗</span>`;
+        list.appendChild(item);
+      });
+    }
+
+    function resetCamera() { setFocusTarget("sun"); camState.theta = 0.65; camState.phi = 0.85; camState.panOffset.set(0,0,0); }
+
+    // =============================================================
+    // SOLAR SYSTEM + PANCHANGAM UPDATE
+    // =============================================================
+    function updateSolarSystem(daysSinceBirth) {
+      const currentUtcMs = BIRTH_UTC_MS + daysSinceBirth*MS_PER_DAY;
+      const daysSinceJ2000 = (currentUtcMs - J2000_UTC_MS)/MS_PER_DAY;
+      const ageYears = daysSinceBirth/365.2425;
+
+      const sunPulse = 1 + 0.04*Math.sin(daysSinceBirth*0.05);
+      if (sunCorona) sunCorona.scale.set(17*sunPulse, 17*sunPulse, 1);
+
+      const lumDelta = ((ageYears/91.27)*0.000001).toFixed(6);
+      const sr = document.getElementById("star-changes-readout");
+      if (sr) sr.textContent = `Sun Luminosity Δ: +${lumDelta}% • Protostellar nurseries active`;
+
+      stellarNurseryNodes.forEach((node, idx) => {
+        node.cluster.rotation.y = daysSinceBirth*0.0004*(idx%2===0?1:-1);
+        node.babyStars.forEach(bs => {
+          const f = bs.baseScale * (1 + 0.22*Math.sin(daysSinceBirth*0.08 + bs.phase));
+          bs.mesh.scale.setScalar(f);
+        });
+      });
+
+      let earthRevs = 0, earthRots = 0;
+      let moonLonDeg = 0, sunGeoLonDeg = 0;
+
+      PLANETS_DATA.forEach(p => {
+        const obj = planetObjects[p.id];
+        if (!obj) return;
+        const meanLonDeg = (p.L0 + (360/p.periodDays)*daysSinceJ2000) % 360;
+        const normLonDeg = (meanLonDeg + 360) % 360;
+        const theta = THREE.MathUtils.degToRad(normLonDeg);
+        const incRad = THREE.MathUtils.degToRad(p.inclination);
+        const r = (p.distance*(1-p.ecc*p.ecc))/(1+p.ecc*Math.cos(theta));
+        const x = r*Math.cos(theta), z = -r*Math.sin(theta);
+        const y = -z*Math.sin(incRad);
+        obj.posGroup.position.set(x, y, z*Math.cos(incRad));
+
+        const rAu = (p.au*(1-p.ecc*p.ecc))/(1+p.ecc*Math.cos(theta));
+        const xAu = rAu*Math.cos(theta), zAu = -rAu*Math.sin(theta);
+        const yAu = -zAu*Math.sin(incRad);
+        trueAuPosMap[p.id] = new THREE.Vector3(xAu, yAu, zAu*Math.cos(incRad));
+
+        const elapsedHours = daysSinceJ2000*24;
+        const totalRots = elapsedHours/p.rotHours;
+        const spinDeg = ((totalRots*360)%360 + 360)%360;
+        obj.mesh.rotation.y = THREE.MathUtils.degToRad(spinDeg);
+
+        if (p.isEarth) {
+          earthRevs = daysSinceBirth/p.periodDays;
+          earthRots = Math.abs(daysSinceBirth*24/p.rotHours);
+          sunGeoLonDeg = (normLonDeg + 180) % 360;
+
+          if (moonMesh) {
+            moonLonDeg = (218.32 + (360/27.32166)*daysSinceJ2000) % 360;
+            moonLonDeg = (moonLonDeg + 360) % 360;
+            const moonRad = THREE.MathUtils.degToRad(moonLonDeg);
+            moonMesh.position.set(2.35*Math.cos(moonRad), 0.2*Math.sin(moonRad), -2.35*Math.sin(moonRad));
+            trueMoonGeoAu.set(Math.cos(moonRad), 0.089*Math.sin(moonRad), -Math.sin(moonRad)).normalize();
+            const nakIdx = Math.floor(moonLonDeg/(360/27)) % 27;
+            const activeNak = NAKSHATRAS_27[nakIdx];
+            const nakEl = document.getElementById("nakshatra-active-readout");
+            if (nakEl && activeNak) nakEl.textContent = `✦ Moon Nakshatra: ${activeNak.name} (${activeNak.tamil} • ${activeNak.lord}) • ${activeNak.rasi}`;
+          }
+        }
+
+        const telEl = document.getElementById(`tel-${p.id}`);
+        if (telEl) telEl.textContent = `${normLonDeg.toFixed(0)}° / ${spinDeg.toFixed(0)}°`;
+        const mtelEl = document.getElementById(`mtel-${p.id}`);
+        if (mtelEl) mtelEl.textContent = `${normLonDeg.toFixed(0)}°/${spinDeg.toFixed(0)}°`;
+      });
+
+      const pc = computePanchangam(moonLonDeg, sunGeoLonDeg);
+      currentPanchangam = pc;
+      updatePanchangamUI(pc);
+
+      const istDate = new Date(currentUtcMs + 5.5*3600*1000);
+      const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      const yyyy = istDate.getUTCFullYear();
+      const mm = String(istDate.getUTCMonth()+1).padStart(2,"0");
+      const dd = String(istDate.getUTCDate()).padStart(2,"0");
+      let hrs = istDate.getUTCHours();
+      const mins = String(istDate.getUTCMinutes()).padStart(2,"0");
+      const secs = String(istDate.getUTCSeconds()).padStart(2,"0");
+      const ampm = hrs >= 12 ? "PM" : "AM";
+      hrs = hrs % 12 || 12;
+      const timeStr = (isLiveRealTime || simDaysPerSecond < 0.01)
+        ? `${String(hrs).padStart(2,"0")}:${mins}:${secs} ${ampm} IST`
+        : `${String(hrs).padStart(2,"0")}:${mins} ${ampm} IST`;
+      const dd2 = document.getElementById("live-date-display");
+      if (dd2) dd2.textContent = `${months[istDate.getUTCMonth()]} ${istDate.getUTCDate()}, ${yyyy} • ${timeStr}`;
+      const picker = document.getElementById("date-picker");
+      if (picker && document.activeElement !== picker) picker.value = `${yyyy}-${mm}-${dd}`;
+      const slider = document.getElementById("timeline-slider");
+      if (slider && document.activeElement !== slider) slider.value = THREE.MathUtils.clamp(daysSinceBirth, 0, TOTAL_LIFE_DAYS).toFixed(1);
+
+      const tnHour = istDate.getUTCHours() + istDate.getUTCMinutes()/60;
+      const zenDeg = Math.min(180, Math.abs(tnHour-12.2)*15).toFixed(1);
+      const ed = document.getElementById("earth-stats-display");
+      if (ed) ed.textContent = `Earth Revs: ${earthRevs.toFixed(3)} • Rotations: ${Math.floor(earthRots).toLocaleString()} • TN Zenith: ${zenDeg}°`;
+
+      const clampedAge = Math.max(0, ageYears);
+      const ageBadge = document.getElementById("dasha-age-badge");
+      if (ageBadge) ageBadge.textContent = `Age ${clampedAge.toFixed(1)} yrs`;
+      const activeChapter = DASHA_CHAPTERS.find(c => clampedAge >= c.startAge && clampedAge < c.endAge) || DASHA_CHAPTERS[DASHA_CHAPTERS.length-1];
+      const dashaTitle = document.getElementById("dasha-title");
+      if (dashaTitle && activeChapter) {
+        dashaTitle.textContent = `${activeChapter.name} (${activeChapter.span})`;
+        dashaTitle.style.color = activeChapter.color;
+      }
+      const activeStd = VIMSHOTTARI_STANDARD.find(v => clampedAge >= v.startAge && clampedAge < v.endAge) || VIMSHOTTARI_STANDARD[VIMSHOTTARI_STANDARD.length-1];
+      const stdNote = document.getElementById("dasha-vimshottari-note");
+      if (stdNote && activeStd) stdNote.textContent = `Standard Vimshottari (365.25d): ${activeStd.name} • Calendar math only`;
+    }
+
+    function updateLabels() {
+      if (!camera) return;
+      const wh = window.innerWidth/2, hh = window.innerHeight/2;
+      const pv = new THREE.Vector3();
+      PLANETS_DATA.forEach(p => {
+        const obj = planetObjects[p.id], el = labelElements[p.id];
+        if (!obj || !el) return;
+        if (focusTargetId === "human_eye") {
+          if (p.isEarth || !eyePlanetDots[p.id] || !uiVisible) { el.style.opacity = "0"; return; }
+          eyePlanetDots[p.id].getWorldPosition(pv); pv.project(camera);
+          if (pv.z > 1) { el.style.opacity = "0"; }
+          else { el.style.opacity = "0.9"; el.style.left = `${(pv.x*wh)+wh}px`; el.style.top = `${-(pv.y*hh)+hh-12}px`; }
+          return;
+        }
+        obj.posGroup.getWorldPosition(pv); pv.y += p.radius + 0.65; pv.project(camera);
+        if (pv.z > 1 || !uiVisible) { el.style.opacity = "0"; }
+        else { el.style.opacity = "1"; el.style.left = `${(pv.x*wh)+wh}px`; el.style.top = `${-(pv.y*hh)+hh}px`; }
+      });
+      nakshatraLabelElements.forEach(item => {
+        if (!showNakshatras || !uiVisible) { item.el.style.opacity = "0"; return; }
+        pv.copy(item.worldPos).project(camera);
+        if (pv.z > 1) item.el.style.opacity = "0";
+        else { item.el.style.opacity = item.isNotebookStar ? "1" : "0.82"; item.el.style.left = `${(pv.x*wh)+wh}px`; item.el.style.top = `${-(pv.y*hh)+hh}px`; }
+      });
+      starFormationLabelElements.forEach(item => {
+        if (!showStarFormation || !uiVisible) { item.el.style.opacity = "0"; return; }
+        pv.copy(item.worldPos).project(camera);
+        if (pv.z > 1) item.el.style.opacity = "0";
+        else { item.el.style.opacity = "0.95"; item.el.style.left = `${(pv.x*wh)+wh}px`; item.el.style.top = `${-(pv.y*hh)+hh}px`; }
+      });
+    }
+
+    function onWindowResize() {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth/window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    }
+
+    // =============================================================
+    // CONTROLS
+    // =============================================================
+    function onSliderInput(val) { isLiveRealTime = false; syncSpeedDropdown(); currentDaysSinceBirth = parseFloat(val); updateSolarSystem(currentDaysSinceBirth); }
+    function onCalendarChange(dateStr) {
+      if (!dateStr) return;
+      isLiveRealTime = false; syncSpeedDropdown();
+      const [y,m,d] = dateStr.split("-").map(Number);
+      const targetUtcMs = Date.UTC(y, m-1, d, 10, 0, 0);
+      currentDaysSinceBirth = THREE.MathUtils.clamp((targetUtcMs - BIRTH_UTC_MS)/MS_PER_DAY, 0, TOTAL_LIFE_DAYS);
+      updateSolarSystem(currentDaysSinceBirth);
+    }
+    function jumpToDate(dateStr, istHour = 15.5) {
+      isLiveRealTime = false; syncSpeedDropdown();
+      const [y,m,d] = dateStr.split("-").map(Number);
+      const utcHour = istHour - 5.5;
+      const wh = Math.floor(utcHour);
+      const mins = Math.round((utcHour-wh)*60);
+      const targetUtcMs = Date.UTC(y, m-1, d, wh, mins, 0);
+      currentDaysSinceBirth = THREE.MathUtils.clamp((targetUtcMs - BIRTH_UTC_MS)/MS_PER_DAY, 0, TOTAL_LIFE_DAYS);
+      updateSolarSystem(currentDaysSinceBirth);
+    }
+    function jumpToLiveNow() {
+      isLiveRealTime = true; isPlaying = true;
+      currentDaysSinceBirth = (Date.now() - BIRTH_UTC_MS)/MS_PER_DAY;
+      const sel = document.getElementById("speed-select"); if (sel) sel.value = "live";
+      document.getElementById("play-icon").textContent = "⏸";
+      document.getElementById("play-text").textContent = "Pause";
+      updateSolarSystem(currentDaysSinceBirth);
+    }
+    function syncSpeedDropdown() {
+      const sel = document.getElementById("speed-select"); if (!sel) return;
+      if (isLiveRealTime) sel.value = "live"; else sel.value = String(simDaysPerSecond);
+    }
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      if (isPlaying && isLiveRealTime) currentDaysSinceBirth = (Date.now() - BIRTH_UTC_MS)/MS_PER_DAY;
+      document.getElementById("play-icon").textContent = isPlaying ? "⏸" : "▶";
+      document.getElementById("play-text").textContent = isPlaying ? "Pause" : "Play";
+    }
+    function changeSpeed(val) {
+      if (val === "live") { jumpToLiveNow(); return; }
+      isLiveRealTime = false; simDaysPerSecond = parseFloat(val);
+    }
+
+    function togglePanels() {
+      uiVisible = !uiVisible;
+      document.getElementById("top-left-body").style.display = uiVisible ? "block" : "none";
+      const rp = document.getElementById("top-right-panel");
+      if (rp) rp.style.display = uiVisible && window.innerWidth >= 768 ? "flex" : "none";
+      document.getElementById("bottom-panel").style.display = uiVisible ? "block" : "none";
+      document.getElementById("toggle-hud-btn").textContent = uiVisible ? "Hide UI" : "Show UI";
+
+      const badge = document.getElementById("hud-badge");
+      if (badge) badge.style.display = uiVisible ? "" : "none";
+      const starsBtn = document.getElementById("stars-atlas-btn");
+      if (starsBtn) starsBtn.style.display = uiVisible ? "" : "none";
+      const anglesBtn = document.getElementById("mobile-info-btn");
+      if (anglesBtn) anglesBtn.style.display = uiVisible ? "" : "none";
+
+      const eyePan = document.getElementById("eye-panchangam-panel");
+      if (eyePan) {
+        if (uiVisible && focusTargetId === "human_eye") eyePan.classList.remove("hidden");
+        else eyePan.classList.add("hidden");
+      }
+
+      if (!uiVisible) {
+        const drawer = document.getElementById("stars-atlas-drawer");
+        if (drawer) drawer.classList.add("hidden");
+      }
+    }
+
+    function toggleMobileDrawer() {
+      const d = document.getElementById("mobile-angles-drawer");
+      if (d) d.classList.toggle("hidden");
+    }
+
+    // =============================================================
+    // ANIMATE
+    // =============================================================
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastFrameTime)/1000, 0.25);
+      lastFrameTime = now;
+
+      if (isPlaying) {
+        if (isLiveRealTime) currentDaysSinceBirth = (Date.now() - BIRTH_UTC_MS)/MS_PER_DAY;
+        else {
+          currentDaysSinceBirth += dt*simDaysPerSecond;
+          if (currentDaysSinceBirth > TOTAL_LIFE_DAYS) {
+            currentDaysSinceBirth = TOTAL_LIFE_DAYS; isPlaying = false;
+            document.getElementById("play-icon").textContent = "▶";
+            document.getElementById("play-text").textContent = "Play";
+          }
+        }
+        updateSolarSystem(currentDaysSinceBirth);
+      }
+
+      if (focusTargetId === "human_eye" && observerEyeAnchor) {
+        const eyeWorldPos = new THREE.Vector3();
+        observerEyeAnchor.getWorldPosition(eyeWorldPos);
+        const upNormal = new THREE.Vector3();
+        const wq = new THREE.Quaternion(); observerEyeAnchor.getWorldQuaternion(wq);
+        upNormal.set(0,1,0).applyQuaternion(wq).normalize();
+        camera.position.copy(eyeWorldPos);
+        camera.up.copy(upNormal);
+
+        if (eyeSkyGroup) {
+          eyeSkyGroup.position.copy(camera.position);
+          if (eyeGroundMesh) {
+            eyeGroundMesh.position.copy(upNormal).multiplyScalar(-0.4);
+            eyeGroundMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), upNormal);
+          }
+          const earthAu = trueAuPosMap["earth"] || new THREE.Vector3();
+          const sunDir = earthAu.clone().negate().normalize();
+          const sunAltDeg = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(sunDir.dot(upNormal), -1, 1)));
+
+          if (eyeSkyDomeMat) {
+            if (sunAltDeg > 10) eyeSkyDomeMat.color.setHex(0x1d4ed8);
+            else if (sunAltDeg > -6) {
+              const t = (sunAltDeg+6)/16;
+              eyeSkyDomeMat.color.setRGB(0.06+t*0.12, 0.08+t*0.24, 0.18+t*0.65);
+            } else eyeSkyDomeMat.color.setHex(0x030712);
+          }
+          if (eyeSunDisc) { eyeSunDisc.position.copy(sunDir).multiplyScalar(370); eyeSunDisc.lookAt(camera.position); }
+
+          const moonDir = trueMoonGeoAu.clone().normalize();
+          const moonAltDeg = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(moonDir.dot(upNormal), -1, 1)));
+          if (eyeMoonDisc) { eyeMoonDisc.position.copy(moonDir).multiplyScalar(360); eyeMoonDisc.lookAt(camera.position); }
+
+          PLANETS_DATA.forEach(p => {
+            if (p.isEarth || !eyePlanetDots[p.id] || !trueAuPosMap[p.id]) return;
+            const pDir = trueAuPosMap[p.id].clone().sub(earthAu).normalize();
+            eyePlanetDots[p.id].position.copy(pDir).multiplyScalar(350);
+          });
+
+          const et = document.getElementById("eye-sky-telemetry");
+          if (et) {
+            const skyState = sunAltDeg > 6 ? "Daylight ☀️" : (sunAltDeg > -6 ? "Twilight 🌅" : "Night Sky 🌌");
+            et.textContent = `👁️ TN Eye POV: Sun Alt ${sunAltDeg.toFixed(1)}° | Moon Alt ${moonAltDeg.toFixed(1)}° | ${skyState} | ${currentPanchangam.paksha} ${currentPanchangam.nameSanskrit}`;
+          }
+        }
+
+        const eastVec = new THREE.Vector3(0,1,0).cross(upNormal);
+        if (eastVec.lengthSq() < 0.001) eastVec.set(1,0,0);
+        eastVec.normalize();
+        const northVec = upNormal.clone().cross(eastVec).normalize();
+        const elev = (Math.PI/2) - camState.phi;
+        const azim = camState.theta;
+        const lookDir = new THREE.Vector3()
+          .addScaledVector(eastVec, Math.cos(elev)*Math.sin(azim))
+          .addScaledVector(northVec, Math.cos(elev)*Math.cos(azim))
+          .addScaledVector(upNormal, Math.sin(elev))
+          .normalize();
+        const lookTarget = camera.position.clone().addScaledVector(lookDir, 25);
+        camera.lookAt(lookTarget);
+      } else {
+        camera.up.set(0,1,0);
+        const desired = new THREE.Vector3(0,0,0);
+        if (focusTargetId === "custom" && customFocusPoint) desired.copy(customFocusPoint);
+        else if (focusTargetId !== "sun" && planetObjects[focusTargetId]) planetObjects[focusTargetId].posGroup.getWorldPosition(desired);
+        desired.add(camState.panOffset);
+        camState.targetPos.lerp(desired, 0.14);
+        camera.position.x = camState.targetPos.x + camState.radius*Math.sin(camState.phi)*Math.sin(camState.theta);
+        camera.position.y = camState.targetPos.y + camState.radius*Math.cos(camState.phi);
+        camera.position.z = camState.targetPos.z + camState.radius*Math.sin(camState.phi)*Math.cos(camState.theta);
+        camera.lookAt(camState.targetPos);
+      }
+
+      updateLabels();
+      renderer.render(scene, camera);
+    }
+
+    // =============================================================
+    // BOOT — Solar-system view + Live mode + UI hidden
+    // =============================================================
+    window.onload = function () {
+      try {
+        initScene();
+
+        // 1. Solar-system overview (all planets, orbits, sun visible)
+        setFocusTarget("sun");
+
+        // 2. Live real-time mode
+        isLiveRealTime = true;
+        isPlaying = true;
+        currentDaysSinceBirth = (Date.now() - BIRTH_UTC_MS) / MS_PER_DAY;
+        updateSolarSystem(currentDaysSinceBirth);
+
+        // 3. Sync controls to the live state
+        const sel = document.getElementById("speed-select");
+        if (sel) sel.value = "live";
+        const pi = document.getElementById("play-icon");
+        const pt = document.getElementById("play-text");
+        if (pi) pi.textContent = "⏸";
+        if (pt) pt.textContent = "Pause";
+
+        // 4. Hide all UI on first load (leaves a small "Show UI" button)
+        if (uiVisible) togglePanels();
+
+        lastFrameTime = performance.now();
+        requestAnimationFrame(animate);
+      } catch (err) { console.error("Init error:", err); }
+    };
+  </script>
+</body>
+</html>
