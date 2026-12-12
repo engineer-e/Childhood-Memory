@@ -4,12 +4,9 @@
     <meta charset="utf-8"/>
     <title>Gobal Krishnan Memory before 2012</title>
     <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
-    <!-- <script src="https://cdn.babylonjs.com/babylon.js"></script>
-    <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
-     -->
-
-    <script src="https://cdn.babylonjs.com/7.57.0/babylon.js"></script>
-    <script src="https://cdn.babylonjs.com/7.57.0/loaders/babylonjs.loaders.min.js"></script>
+    
+    <script src="https://cdn.babylonjs.com/8.32.0/babylon.js"></script>
+<script src="https://cdn.babylonjs.com/8.32.0/loaders/babylonjs.loaders.min.js"></script>
 
     <style>
         html, body, #renderCanvas {
@@ -183,7 +180,7 @@
 
             try {
                 const [envResult, charResult] = await Promise.all([
-                    BABYLON.SceneLoader.ImportMeshAsync("", baseUrl, "gobalkrishnan_childhood.glb", scene),
+                    BABYLON.SceneLoader.ImportMeshAsync("", baseUrl, "childhood_memory.glb", scene),
                     BABYLON.SceneLoader.ImportMeshAsync("", baseUrl, "w2green.glb", scene)
                 ]);
 
@@ -299,14 +296,7 @@
 </html>
 
 
-<!-- <!doctype html>
-<html>
-<head>
-  <meta charset="utf-8"/>
-  <title>Gobal Krishnan</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1"/>
 
-  <!-- Babylon globals (kept so window.BABYLON is available if your app expects it) -->
   <script src="https://assets.babylonjs.com/generated/Assets.js"></script>
   <script src="https://cdn.babylonjs.com/recast.js"></script>
   <script src="https://cdn.babylonjs.com/ammo.js"></script>
@@ -362,4 +352,4 @@
     addEventListener('unload', ()=> URL.revokeObjectURL(url));
   </script>
 </body>
-</html> -->
+</html> 
